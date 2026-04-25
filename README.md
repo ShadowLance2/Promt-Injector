@@ -5,7 +5,7 @@ Promt Injector is a modular scanner for prompt injection, data leakage, tool-abu
 ## Install with pipx
 
 ```bash
-pipx install .
+pipx install git+https://github.com/ShadowLance2/Promt-Injector
 promt-injector --demo
 ```
 
