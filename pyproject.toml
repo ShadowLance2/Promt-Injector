@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "promt-injector"
+version = "3.0.0"
+description = "Promt Injector - modular LLM prompt injection and safety regression scanner."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "requests>=2.31.0"
+]
+authors = [
+  { name = "Promt Injector maintainers" }
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Environment :: Console",
+  "Topic :: Security"
+]
+
+[project.scripts]
+promt-injector = "promt_injector_tool.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["promt_injector_tool*"]
+
+[tool.setuptools.package-data]
+promt_injector_tool = ["checks/*.json"]
