@@ -44,6 +44,7 @@ class ScanResult:
     start_time: str
     end_time: str
     total_tests: int
+    auto_detection_enabled: bool
     threats_found: List[SecurityThreat]
     request_logs: List[RequestLogEntry]
     summary: Dict[str, int]

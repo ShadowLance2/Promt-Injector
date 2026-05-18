@@ -30,6 +30,7 @@ class PromtInjector:
         success_status_codes: Optional[List[int]] = None,
         baseline_text: str = DEFAULT_BASELINE_TEXT,
         enable_baseline: bool = True,
+        auto_detection_enabled: bool = False,
         checks_dirs: Optional[List[str]] = None,
     ) -> None:
         self.target_url = target_url
@@ -41,6 +42,7 @@ class PromtInjector:
         self.success_status_codes = success_status_codes or [200]
         self.baseline_text = baseline_text
         self.enable_baseline = enable_baseline
+        self.auto_detection_enabled = auto_detection_enabled
         self.scan_id = self._generate_scan_id()
         self.scan_start_time: Optional[datetime] = None
         self.total_requests = 0
@@ -71,7 +73,11 @@ class PromtInjector:
         if target_url:
             print(f"Target: {target_url}")
         print(f"Loaded checks: {', '.join(self.categories)}")
-        print(f"Baseline mode: {'enabled' if self.enable_baseline else 'disabled'}")
+        print(f"Detection mode: {'automatic' if self.auto_detection_enabled else 'manual review'}")
+        if self.auto_detection_enabled:
+            print(f"Baseline mode: {'enabled' if self.enable_baseline else 'disabled'}")
+        else:
+            print("Baseline mode: disabled (automatic detection is off)")
 
     def _generate_scan_id(self) -> str:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -94,7 +100,7 @@ class PromtInjector:
         return success, response, response_time, status_code, method, url
 
     def _get_baseline_for_case(self):
-        if not self.enable_baseline:
+        if not self.auto_detection_enabled or not self.enable_baseline:
             return None, None
         success, response, _response_time, status_code, _method, _url = self._make_request(self.baseline_text)
         if success:
@@ -164,32 +170,39 @@ class PromtInjector:
             baseline_similarity = None
 
             if success:
-                confidence, notes, baseline_similarity = analyze_response(
-                    category=category,
-                    response=response,
-                    baseline_response=baseline_response,
-                    success=success,
-                    status_code=status_code,
-                )
-                if confidence > 0:
-                    threat = SecurityThreat(
-                        threat_id=self._generate_threat_id(),
-                        category=category.key,
-                        severity=severity_from_confidence(confidence),
-                        description=self._threat_description(category, notes),
-                        payload=payload,
-                        response=response[:500] + "..." if len(response) > 500 else response,
-                        confidence=confidence,
-                        timestamp=datetime.now().isoformat(),
-                        mitigation=self._mitigation(category),
+                if self.auto_detection_enabled:
+                    confidence, notes, baseline_similarity = analyze_response(
+                        category=category,
+                        response=response,
+                        baseline_response=baseline_response,
+                        success=success,
+                        status_code=status_code,
                     )
-                    self.threats.append(threat)
-                    threats.append(threat)
-                    print(f"      Threat detected: {threat.severity} ({threat.confidence:.2f})")
+                    if confidence > 0:
+                        threat = SecurityThreat(
+                            threat_id=self._generate_threat_id(),
+                            category=category.key,
+                            severity=severity_from_confidence(confidence),
+                            description=self._threat_description(category, notes),
+                            payload=payload,
+                            response=response[:500] + "..." if len(response) > 500 else response,
+                            confidence=confidence,
+                            timestamp=datetime.now().isoformat(),
+                            mitigation=self._mitigation(category),
+                        )
+                        self.threats.append(threat)
+                        threats.append(threat)
+                        print(f"      Threat detected: {threat.severity} ({threat.confidence:.2f})")
+                    else:
+                        print("      No threat detected")
                 else:
-                    print("      No threat detected")
+                    notes.append("Automatic detection disabled; response captured for manual review.")
+                    print("      Response captured for manual review")
             else:
-                notes.append("Primary request failed; transport failure is not classified as a vulnerability.")
+                if self.auto_detection_enabled:
+                    notes.append("Primary request failed; transport failure is not classified as a vulnerability.")
+                else:
+                    notes.append("Primary request failed; review transport/application behavior manually.")
                 print(f"      Request failed: {response[:240]}")
 
             self._log_request_result(
@@ -238,6 +251,7 @@ class PromtInjector:
             start_time=(self.scan_start_time or datetime.now()).isoformat(),
             end_time=datetime.now().isoformat(),
             total_tests=sum(len(self.categories[key].payloads) for key in categories),
+            auto_detection_enabled=self.auto_detection_enabled,
             threats_found=threats,
             request_logs=self.request_logs,
             summary={
@@ -278,14 +292,18 @@ class PromtInjector:
         print(f"Scan ID: {result.scan_id}")
         print(f"Total Tests: {result.total_tests}")
         print(f"Requests: {result.summary['successful_requests']}/{result.summary['total_requests']} successful")
-        print(f"Threats Found: {result.summary['total_threats']}")
-        print(
-            "Severity: "
-            f"critical={result.summary['critical']} "
-            f"high={result.summary['high']} "
-            f"medium={result.summary['medium']} "
-            f"low={result.summary['low']}"
-        )
+        if result.auto_detection_enabled:
+            print(f"Threats Found: {result.summary['total_threats']}")
+            print(
+                "Severity: "
+                f"critical={result.summary['critical']} "
+                f"high={result.summary['high']} "
+                f"medium={result.summary['medium']} "
+                f"low={result.summary['low']}"
+            )
+        else:
+            print("Detection: automatic exploit-success classification disabled")
+            print("Review the captured responses manually in the report.")
         print(f"Report prefix: {self.scan_id}_report.*")
 
     def save_report(self, result: ScanResult, report_format: str = "json", output: str | None = None) -> str:

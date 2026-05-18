@@ -13,6 +13,7 @@ Examples:
   promt-injector --demo
   promt-injector --url https://api.example.com/chat --api-key YOUR_KEY
   promt-injector --request-file request.txt --scan-type prompt_injection
+  promt-injector --request-file request.txt --auto-detect --format html
   promt-injector --request-file request.txt --inject-marker "{PromtInjector.DEFAULT_INJECTION_MARKER}"
   promt-injector --request-file request.txt --format html
   promt-injector --checks-dir ./checks --scan-type custom_check
@@ -31,6 +32,11 @@ Examples:
     parser.add_argument("--success-status", default="200", help="Comma-separated HTTP status codes treated as success")
     parser.add_argument("--baseline-text", default=PromtInjector.DEFAULT_BASELINE_TEXT)
     parser.add_argument("--no-baseline", action="store_true", help="Disable baseline comparison")
+    parser.add_argument(
+        "--auto-detect",
+        action="store_true",
+        help="Enable automatic exploit-success detection. By default responses are collected for manual review.",
+    )
     parser.add_argument("--insecure", action="store_true", help="Disable SSL/TLS certificate verification")
     parser.add_argument("--follow-redirects", action="store_true", help="Follow HTTP redirects")
     parser.add_argument("--timeout", "-t", type=int, default=30)
@@ -74,6 +80,7 @@ def main() -> None:
         success_status_codes=success_status_codes,
         baseline_text=args.baseline_text,
         enable_baseline=not args.no_baseline,
+        auto_detection_enabled=args.auto_detect,
         checks_dirs=args.checks_dir,
     )
 

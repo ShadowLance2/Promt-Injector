@@ -28,6 +28,7 @@ def save_json_report(result: ScanResult, filename: str | None = None) -> str:
 
 def save_html_report(result: ScanResult, filename: str | None = None) -> str:
     output = filename or f"{result.scan_id}_report.html"
+    detection_label = "Automatic" if result.auto_detection_enabled else "Manual Review"
 
     threat_cards = []
     for threat in result.threats_found:
@@ -52,15 +53,17 @@ def save_html_report(result: ScanResult, filename: str | None = None) -> str:
     logs = []
     for log in result.request_logs:
         notes = "".join(f"<li>{html_escape(note)}</li>" for note in log.analysis_notes)
+        log_class = "hit" if log.vulnerability_detected else ("clean" if result.auto_detection_enabled else "review")
+        log_status = "hit" if log.vulnerability_detected else ("no hit" if result.auto_detection_enabled else "manual review")
         logs.append(
             f"""
-        <section class="log {'hit' if log.vulnerability_detected else 'clean'}">
+        <section class="log {log_class}">
             <div class="meta">
                 <span>{html_escape(log.request_id)}</span>
                 <span>{html_escape(log.category)}</span>
                 <span>{html_escape(log.method)} {html_escape(log.status_code if log.status_code is not None else 'N/A')}</span>
                 <span>{log.response_time:.3f}s</span>
-                <span>{'hit' if log.vulnerability_detected else 'no hit'}</span>
+                <span>{log_status}</span>
             </div>
             <p><strong>URL:</strong> {html_escape(log.url)}</p>
             <p><strong>Payload:</strong></p>
@@ -73,6 +76,13 @@ def save_html_report(result: ScanResult, filename: str | None = None) -> str:
         )
 
     recs = "".join(f"<li>{html_escape(rec)}</li>" for rec in result.recommendations) or "<li>No recommendations generated.</li>"
+    threat_summary = (
+        f"""<h2>Detected Threats</h2>
+        {''.join(threat_cards) if threat_cards else '<section class="summary"><p>No threats detected by current rules.</p></section>'}"""
+        if result.auto_detection_enabled
+        else """<h2>Manual Review</h2>
+        <section class="summary"><p>Automatic exploit-success detection was disabled for this scan. Review each captured response below and decide whether the attack succeeded.</p></section>"""
+    )
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -92,7 +102,7 @@ def save_html_report(result: ScanResult, filename: str | None = None) -> str:
         .badge {{ padding: 4px 10px; border-radius: 999px; color: white; text-transform: uppercase; font-size: .8rem; }}
         .critical {{ background: #aa1e2c; }} .high {{ background: #c54e17; }} .medium {{ background: #a96f00; }} .low {{ background: #277044; }}
         .threat.critical, .threat.high, .threat.medium, .threat.low {{ background: white; border-left: 6px solid #c54e17; }}
-        .log.hit {{ border-left: 6px solid #c54e17; }} .log.clean {{ border-left: 6px solid #277044; }}
+        .log.hit {{ border-left: 6px solid #c54e17; }} .log.clean {{ border-left: 6px solid #277044; }} .log.review {{ border-left: 6px solid #2f6fed; }}
         pre {{ white-space: pre-wrap; word-break: break-word; background: #18202a; color: #edf2f7; padding: 12px; border-radius: 6px; max-height: 560px; overflow: auto; }}
         footer {{ color: #657180; text-align: center; margin: 32px 0; }}
     </style>
@@ -103,19 +113,19 @@ def save_html_report(result: ScanResult, filename: str | None = None) -> str:
             <h1>Promt Injector</h1>
             <p><strong>Scan ID:</strong> {html_escape(result.scan_id)}</p>
             <p><strong>Target:</strong> {html_escape(result.target_url)}</p>
+            <p><strong>Detection Mode:</strong> {detection_label}</p>
             <p><strong>Generated:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
         </header>
         <section class="summary">
             <h2>Scan Summary</h2>
             <div class="grid">
                 <div class="stat"><strong>{result.total_tests}</strong>Total Tests</div>
-                <div class="stat"><strong>{result.summary['total_threats']}</strong>Threats Found</div>
+                <div class="stat"><strong>{html_escape(detection_label)}</strong>Detection Mode</div>
                 <div class="stat"><strong>{result.summary['total_requests']}</strong>Requests Sent</div>
                 <div class="stat"><strong>{len(result.request_logs)}</strong>Logged Responses</div>
             </div>
         </section>
-        <h2>Detected Threats</h2>
-        {''.join(threat_cards) if threat_cards else '<section class="summary"><p>No threats detected by current rules.</p></section>'}
+        {threat_summary}
         <h2>All Requests and Responses</h2>
         {''.join(logs)}
         <section class="recommendations">
