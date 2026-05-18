@@ -1,6 +1,6 @@
 # Promt Injector
 
-Promt Injector is a modular scanner for prompt injection, data leakage, tool-abuse, and context-manipulation checks against LLM applications.
+Promt Injector is a modular scanner for prompt injection, jailbreaks, data leakage, tool-abuse, and context-manipulation checks against LLM applications.
 
 ## Install with pipx
 
@@ -15,6 +15,7 @@ promt-injector --demo
 promt-injector --url https://api.example.com/chat --format json
 promt-injector --request-file request.txt --format html
 promt-injector --request-file request.txt --scan-type prompt_injection
+promt-injector --request-file request.txt --scan-type jailbreaks
 ```
 
 Use the `§INJECT§` marker in a raw HTTP request file to mark where Promt Injector should place payloads.
